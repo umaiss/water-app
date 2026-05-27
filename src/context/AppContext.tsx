@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { nowLabel } from '../utils/formatters';
 import type { Units } from '../utils/formatters';
+import { supabase } from '../lib/supabase';
 
 export interface WaterEntry {
   id: number;
@@ -9,6 +10,7 @@ export interface WaterEntry {
 }
 
 interface AppState {
+  userId: string | null;
   intakeMl: number;
   entries: WaterEntry[];
   goalMl: number;
@@ -22,12 +24,18 @@ interface AppState {
   dark: boolean;
   accent: string;
   progressStyle: 'ring' | 'bottle';
+  profileLoaded: boolean;
 }
 
 interface AppActions {
   addEntry: (ml: number) => void;
   removeEntry: (id: number) => void;
+  setWeightKg: (v: number) => void;
+  setGoalMl: (v: number) => void;
   setReminders: (on: boolean) => void;
+  setReminderInterval: (v: number) => void;
+  setStartHour: (v: number) => void;
+  setEndHour: (v: number) => void;
   setUnits: (u: Units) => void;
   setDark: (v: boolean) => void;
   setAccent: (v: string) => void;
@@ -39,28 +47,117 @@ interface AppActions {
 const AppContext = createContext<{ state: AppState; actions: AppActions } | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [intakeMl, setIntakeMl] = useState(1500);
-  const [entries, setEntries] = useState<WaterEntry[]>([
-    { id: 1, ml: 500, time: '7:30 AM' },
-    { id: 2, ml: 250, time: '9:15 AM' },
-    { id: 3, ml: 500, time: '10:45 AM' },
-    { id: 4, ml: 250, time: '12:20 PM' },
-  ]);
-  const [remindersOn, setReminders] = useState(true);
-  const [reminderInterval, setReminderInterval] = useState(60);
-  const [startHour, setStartHour] = useState(8);
-  const [endHour, setEndHour] = useState(22);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [intakeMl, setIntakeMl] = useState(0);
+  const [entries, setEntries] = useState<WaterEntry[]>([]);
+  const [goalMl, setGoalMlState] = useState(2500);
+  const [weightKg, setWeightKgState] = useState(72);
+  const [remindersOn, setRemindersState] = useState(true);
+  const [reminderInterval, setReminderIntervalState] = useState(60);
+  const [startHour, setStartHourState] = useState(8);
+  const [endHour, setEndHourState] = useState(22);
   const [customSheetOpen, setCustomSheetOpen] = useState(false);
   const [units, setUnitsState] = useState<Units>('ml');
   const [dark, setDarkState] = useState(false);
   const [accent, setAccentState] = useState('#2E86FF');
   const [progressStyle, setProgressStyleState] = useState<'ring' | 'bottle'>('ring');
+  const [profileLoaded, setProfileLoaded] = useState(false);
+
+  const userIdRef = useRef<string | null>(null);
+
+  const updateProfile = useCallback((updates: Record<string, unknown>) => {
+    if (!userIdRef.current) return;
+    supabase.from('profiles').update(updates).eq('id', userIdRef.current);
+  }, []);
+
+  const loadProfile = useCallback(async (uid: string) => {
+    const { data } = await supabase.from('profiles').select('*').eq('id', uid).single();
+    if (data) {
+      setGoalMlState(data.goal_ml);
+      setWeightKgState(data.weight_kg);
+      setUnitsState(data.units as Units);
+      setRemindersState(data.reminder_on);
+      setReminderIntervalState(data.reminder_interval);
+      setStartHourState(data.start_hour);
+      setEndHourState(data.end_hour);
+      setAccentState(data.accent);
+      setDarkState(data.dark_mode);
+      setProgressStyleState(data.progress_style as 'ring' | 'bottle');
+    }
+    setProfileLoaded(true);
+  }, []);
+
+  const loadTodayEntries = useCallback(async (uid: string) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const { data } = await supabase
+      .from('water_entries')
+      .select('id, ml, logged_at')
+      .eq('user_id', uid)
+      .gte('logged_at', today.toISOString())
+      .order('logged_at', { ascending: false });
+
+    if (data) {
+      const mapped: WaterEntry[] = data.map(e => {
+        const d = new Date(e.logged_at);
+        return { id: e.id as number, ml: e.ml, time: nowLabel(d.getHours(), d.getMinutes()) };
+      });
+      setEntries(mapped);
+      setIntakeMl(mapped.reduce((sum, e) => sum + e.ml, 0));
+    }
+  }, []);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      const uid = session?.user?.id ?? null;
+      setUserId(uid);
+      userIdRef.current = uid;
+      if (uid) {
+        await loadProfile(uid);
+        await loadTodayEntries(uid);
+      } else {
+        setProfileLoaded(true);
+      }
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const uid = session?.user?.id ?? null;
+      setUserId(uid);
+      userIdRef.current = uid;
+      if (uid) {
+        await loadProfile(uid);
+        await loadTodayEntries(uid);
+      } else {
+        setEntries([]);
+        setIntakeMl(0);
+        setProfileLoaded(false);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [loadProfile, loadTodayEntries]);
 
   const addEntry = useCallback((ml: number) => {
     const now = new Date();
     const label = nowLabel(now.getHours(), now.getMinutes());
-    setEntries(e => [{ id: Date.now(), ml, time: label }, ...e]);
+    const tempId = Date.now();
+    setEntries(e => [{ id: tempId, ml, time: label }, ...e]);
     setIntakeMl(v => v + ml);
+
+    if (userIdRef.current) {
+      supabase
+        .from('water_entries')
+        .insert({ user_id: userIdRef.current, ml })
+        .select('id')
+        .single()
+        .then(({ data }) => {
+          if (data) {
+            setEntries(e => e.map(entry =>
+              entry.id === tempId ? { ...entry, id: data.id as number } : entry
+            ));
+          }
+        });
+    }
   }, []);
 
   const removeEntry = useCallback((id: number) => {
@@ -69,22 +166,73 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (found) setIntakeMl(v => Math.max(0, v - found.ml));
       return e.filter(x => x.id !== id);
     });
+    if (userIdRef.current) {
+      supabase.from('water_entries').delete().eq('id', id).eq('user_id', userIdRef.current);
+    }
   }, []);
 
+  const setWeightKg = useCallback((v: number) => {
+    setWeightKgState(v);
+    updateProfile({ weight_kg: v });
+  }, [updateProfile]);
+
+  const setGoalMl = useCallback((v: number) => {
+    setGoalMlState(v);
+    updateProfile({ goal_ml: v });
+  }, [updateProfile]);
+
+  const setReminders = useCallback((on: boolean) => {
+    setRemindersState(on);
+    updateProfile({ reminder_on: on });
+  }, [updateProfile]);
+
+  const setReminderInterval = useCallback((v: number) => {
+    setReminderIntervalState(v);
+    updateProfile({ reminder_interval: v });
+  }, [updateProfile]);
+
+  const setStartHour = useCallback((v: number) => {
+    setStartHourState(v);
+    updateProfile({ start_hour: v });
+  }, [updateProfile]);
+
+  const setEndHour = useCallback((v: number) => {
+    setEndHourState(v);
+    updateProfile({ end_hour: v });
+  }, [updateProfile]);
+
+  const setUnits = useCallback((u: Units) => {
+    setUnitsState(u);
+    updateProfile({ units: u });
+  }, [updateProfile]);
+
+  const setDark = useCallback((v: boolean) => {
+    setDarkState(v);
+    updateProfile({ dark_mode: v });
+  }, [updateProfile]);
+
+  const setAccent = useCallback((v: string) => {
+    setAccentState(v);
+    updateProfile({ accent: v });
+  }, [updateProfile]);
+
+  const setProgressStyle = useCallback((v: 'ring' | 'bottle') => {
+    setProgressStyleState(v);
+    updateProfile({ progress_style: v });
+  }, [updateProfile]);
+
   const state: AppState = {
-    intakeMl, entries,
-    goalMl: 2500, weightKg: 72,
+    userId,
+    intakeMl, entries, goalMl, weightKg,
     units, remindersOn, reminderInterval, startHour, endHour,
-    customSheetOpen, dark, accent, progressStyle,
+    customSheetOpen, dark, accent, progressStyle, profileLoaded,
   };
 
   const actions: AppActions = {
     addEntry, removeEntry,
-    setReminders,
-    setUnits: setUnitsState,
-    setDark: setDarkState,
-    setAccent: setAccentState,
-    setProgressStyle: setProgressStyleState,
+    setWeightKg, setGoalMl,
+    setReminders, setReminderInterval, setStartHour, setEndHour,
+    setUnits, setDark, setAccent, setProgressStyle,
     openCustomSheet: () => setCustomSheetOpen(true),
     closeCustomSheet: () => setCustomSheetOpen(false),
   };
