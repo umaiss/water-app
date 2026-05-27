@@ -67,7 +67,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfile = useCallback((updates: Record<string, unknown>) => {
     if (!userIdRef.current) return;
-    supabase.from('profiles').update(updates).eq('id', userIdRef.current);
+    supabase.from('profiles').update(updates).eq('id', userIdRef.current).then(() => {});
   }, []);
 
   const loadProfile = useCallback(async (uid: string) => {
@@ -167,7 +167,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return e.filter(x => x.id !== id);
     });
     if (userIdRef.current) {
-      supabase.from('water_entries').delete().eq('id', id).eq('user_id', userIdRef.current);
+      supabase.from('water_entries').delete().eq('id', id).eq('user_id', userIdRef.current).then(() => {});
     }
   }, []);
 
