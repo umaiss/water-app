@@ -1,11 +1,12 @@
 import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { makeTheme } from '../theme';
 import { IconHome, IconChart, IconGear } from '../components/Icons';
 
@@ -74,11 +75,7 @@ function MainTabNavigator() {
         return (
           <View style={[
             styles.tabBar,
-            {
-              backgroundColor: T.bg,
-              borderTopColor: T.line,
-              paddingBottom: insets.bottom || 6,
-            },
+            { backgroundColor: T.bg, borderTopColor: T.line, paddingBottom: insets.bottom || 6 },
           ]}>
             {items.map(({ id, label, Icon }, i) => {
               const active = activeIndex === i;
@@ -107,15 +104,30 @@ function MainTabNavigator() {
 }
 
 export default function AppNavigator() {
+  const { session, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FAFBFC' }}>
+        <ActivityIndicator size="large" color="#2E86FF" />
+      </View>
+    );
+  }
+
   return (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade_from_bottom' }}>
-        <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="Signup" component={SignupScreen} />
-        <Stack.Screen name="OnbWelcome" component={WelcomeScreen} options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="OnbWeight" component={WeightScreen} options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="OnbReminders" component={RemindersScreen} options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="Main" component={MainTabNavigator} />
+        {session == null ? (
+          <>
+            <Stack.Screen name="Login" component={LoginScreen} />
+            <Stack.Screen name="Signup" component={SignupScreen} />
+            <Stack.Screen name="OnbWelcome" component={WelcomeScreen} options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="OnbWeight" component={WeightScreen} options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="OnbReminders" component={RemindersScreen} options={{ animation: 'slide_from_right' }} />
+          </>
+        ) : (
+          <Stack.Screen name="Main" component={MainTabNavigator} />
+        )}
       </Stack.Navigator>
     </NavigationContainer>
   );
