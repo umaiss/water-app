@@ -44,7 +44,7 @@ function TimeChip({ label, value, onChange, T }: {
 }
 
 export default function RemindersScreen({ navigation }: Props) {
-  const { state } = useApp();
+  const { state, actions } = useApp();
   const T = makeTheme(state.accent, state.dark);
   const insets = useSafeAreaInsets();
   const [interval, setInterval] = useState(60);
@@ -58,7 +58,7 @@ export default function RemindersScreen({ navigation }: Props) {
       {/* Header */}
       <View style={styles.header}>
         <OnbProgress step={2} T={T} />
-        <TouchableOpacity onPress={() => navigation.replace('Main')}>
+        <TouchableOpacity onPress={() => navigation.replace('Login')}>
           <Text style={[styles.skip, { color: T.fgSoft }]}>Skip</Text>
         </TouchableOpacity>
       </View>
@@ -112,7 +112,12 @@ export default function RemindersScreen({ navigation }: Props) {
       {/* CTA */}
       <View style={[styles.ctaWrapper, { paddingBottom: insets.bottom + 24 }]}>
         <TouchableOpacity
-          onPress={() => navigation.replace('Main')}
+          onPress={() => {
+            actions.setReminderInterval(interval);
+            actions.setStartHour(startHour);
+            actions.setEndHour(endHour);
+            navigation.replace('Login');
+          }}
           style={[styles.cta, { backgroundColor: T.accent }]}
         >
           <Text style={styles.ctaLabel}>You're all set</Text>
