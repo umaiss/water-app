@@ -41,7 +41,7 @@ export default function WelcomeScreen({ navigation }: Props) {
       {/* Header */}
       <View style={styles.header}>
         <OnbProgress step={0} T={T} />
-        <TouchableOpacity onPress={() => navigation.replace('Main')}>
+        <TouchableOpacity onPress={() => navigation.replace('Login')}>
           <Text style={[styles.skip, { color: T.fgSoft }]}>Skip</Text>
         </TouchableOpacity>
       </View>
