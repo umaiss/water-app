@@ -22,7 +22,7 @@ function OnbProgress({ step, T }: { step: number; T: ReturnType<typeof makeTheme
 }
 
 export default function WeightScreen({ navigation }: Props) {
-  const { state } = useApp();
+  const { state, actions } = useApp();
   const T = makeTheme(state.accent, state.dark);
   const insets = useSafeAreaInsets();
   const [weightKg, setWeightKg] = useState(72);
@@ -46,7 +46,7 @@ export default function WeightScreen({ navigation }: Props) {
       {/* Header */}
       <View style={styles.header}>
         <OnbProgress step={1} T={T} />
-        <TouchableOpacity onPress={() => navigation.replace('Main')}>
+        <TouchableOpacity onPress={() => navigation.replace('Login')}>
           <Text style={[styles.skip, { color: T.fgSoft }]}>Skip</Text>
         </TouchableOpacity>
       </View>
@@ -111,7 +111,11 @@ export default function WeightScreen({ navigation }: Props) {
       {/* CTA */}
       <View style={[styles.ctaWrapper, { paddingBottom: insets.bottom + 24 }]}>
         <TouchableOpacity
-          onPress={() => navigation.navigate('OnbReminders')}
+          onPress={() => {
+            actions.setWeightKg(weightKg);
+            actions.setGoalMl(Math.round(weightKg * 33));
+            navigation.navigate('OnbReminders');
+          }}
           style={[styles.cta, { backgroundColor: T.accent }]}
         >
           <Text style={styles.ctaLabel}>That looks right</Text>
