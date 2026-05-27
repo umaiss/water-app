@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import {
-  View, Text, TouchableOpacity, ScrollView, StyleSheet, KeyboardAvoidingView, Platform,
+  View, Text, TouchableOpacity, ScrollView, StyleSheet,
+  KeyboardAvoidingView, Platform, Alert, ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import Svg, { Rect, Path, Circle } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import { useApp } from '../../context/AppContext';
 import { makeTheme } from '../../theme';
 import type { RootStackParamList } from '../../navigation/AppNavigator';
 import { IconDroplet, IconMail, IconKeyhole } from '../../components/Icons';
 import TextField from '../../components/TextField';
+import { supabase } from '../../lib/supabase';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
@@ -27,15 +29,29 @@ export default function LoginScreen({ navigation }: Props) {
   const { state } = useApp();
   const T = makeTheme(state.accent, state.dark);
   const insets = useSafeAreaInsets();
-  const [email, setEmail] = useState('alex@hydrate.app');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handleLogin = async () => {
+    if (!email || !password) {
+      Alert.alert('Missing fields', 'Please enter your email and password.');
+      return;
+    }
+    setLoading(true);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    setLoading(false);
+    if (error) {
+      Alert.alert('Login failed', error.message);
+    }
+    // On success: AuthContext session updates → AppNavigator switches to Main automatically
+  };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.container, { backgroundColor: T.bg, paddingTop: insets.top + 16 }]}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          {/* App icon */}
           <View style={[styles.appIcon, { backgroundColor: T.accent }]}>
             <IconDroplet size={28} color="#fff" filled />
           </View>
@@ -45,21 +61,13 @@ export default function LoginScreen({ navigation }: Props) {
 
           <View style={styles.form}>
             <TextField
-              T={T}
-              label="Email"
-              value={email}
-              onChange={setEmail}
-              placeholder="you@example.com"
-              keyboardType="email-address"
+              T={T} label="Email" value={email} onChange={setEmail}
+              placeholder="you@example.com" keyboardType="email-address"
               icon={<IconMail size={18} color={T.fgSoft} />}
             />
             <TextField
-              T={T}
-              label="Password"
-              value={password}
-              onChange={setPassword}
-              placeholder="••••••••"
-              secureTextEntry={!showPw}
+              T={T} label="Password" value={password} onChange={setPassword}
+              placeholder="••••••••" secureTextEntry={!showPw}
               icon={<IconKeyhole size={18} color={T.fgSoft} />}
               trailing={
                 <TouchableOpacity onPress={() => setShowPw(s => !s)}>
@@ -75,10 +83,14 @@ export default function LoginScreen({ navigation }: Props) {
             </View>
 
             <TouchableOpacity
-              onPress={() => navigation.replace('Main')}
-              style={[styles.cta, { backgroundColor: T.accent }]}
+              onPress={handleLogin}
+              disabled={loading}
+              style={[styles.cta, { backgroundColor: T.accent, opacity: loading ? 0.7 : 1 }]}
             >
-              <Text style={styles.ctaLabel}>Log in</Text>
+              {loading
+                ? <ActivityIndicator color="#fff" />
+                : <Text style={styles.ctaLabel}>Log in</Text>
+              }
             </TouchableOpacity>
 
             <View style={styles.dividerRow}>
@@ -108,10 +120,7 @@ export default function LoginScreen({ navigation }: Props) {
         <View style={[styles.footer, { paddingBottom: insets.bottom + 24 }]}>
           <Text style={[styles.footerText, { color: T.fgSoft }]}>
             Don't have an account?{' '}
-            <Text
-              onPress={() => navigation.replace('Signup')}
-              style={[styles.footerLink, { color: T.accent }]}
-            >
+            <Text onPress={() => navigation.replace('Signup')} style={[styles.footerLink, { color: T.accent }]}>
               Sign up
             </Text>
           </Text>
@@ -124,34 +133,20 @@ export default function LoginScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: 24, paddingBottom: 20 },
-  appIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
+  appIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.56, marginBottom: 8, lineHeight: 31 },
   subtitle: { fontSize: 15, lineHeight: 22, marginBottom: 0 },
   form: { marginTop: 28 },
   showHide: { fontSize: 12, fontWeight: '600', paddingHorizontal: 4 },
   forgotRow: { alignItems: 'flex-end', marginTop: -4, marginBottom: 18 },
   forgot: { fontSize: 13, fontWeight: '600' },
-  cta: {
-    height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
-    shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 24,
-  },
+  cta: { height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 24 },
   ctaLabel: { color: '#fff', fontSize: 16, fontWeight: '600', letterSpacing: -0.16 },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 20 },
   divider: { flex: 1, height: 1 },
   dividerText: { fontSize: 12, fontWeight: '500' },
   socialRow: { flexDirection: 'row', gap: 10 },
-  socialBtn: {
-    flex: 1, height: 48, borderRadius: 14, flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderWidth: 1,
-  },
+  socialBtn: { flex: 1, height: 48, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1 },
   socialLabel: { fontSize: 14, fontWeight: '600', letterSpacing: -0.07 },
   footer: { paddingHorizontal: 24, alignItems: 'center' },
   footerText: { fontSize: 14 },
