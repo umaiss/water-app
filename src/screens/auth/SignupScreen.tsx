@@ -65,7 +65,13 @@ export default function SignupScreen({ navigation }: Props) {
       await supabase.from('profiles').insert({ id: data.user.id });
     }
     setLoading(false);
-    // AuthContext picks up the new session → AppNavigator switches to Main automatically
+    if (!data.session) {
+      Alert.alert(
+        'Verify your email',
+        'A confirmation link has been sent to ' + email + '. Please check your inbox and click the link to activate your account.',
+      );
+    }
+    // If data.session exists: AuthContext picks up the new session → AppNavigator switches to Main automatically
   };
 
   return (
