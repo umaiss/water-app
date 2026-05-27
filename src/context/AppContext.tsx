@@ -108,19 +108,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      const uid = session?.user?.id ?? null;
-      setUserId(uid);
-      userIdRef.current = uid;
-      if (uid) {
-        await loadProfile(uid);
-        await loadTodayEntries(uid);
-      } else {
-        setProfileLoaded(true);
-      }
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       const uid = session?.user?.id ?? null;
       setUserId(uid);
       userIdRef.current = uid;
@@ -130,7 +118,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } else {
         setEntries([]);
         setIntakeMl(0);
-        setProfileLoaded(false);
+        setGoalMlState(2500);
+        setWeightKgState(72);
+        setUnitsState('ml');
+        setRemindersState(true);
+        setReminderIntervalState(60);
+        setStartHourState(8);
+        setEndHourState(22);
+        setAccentState('#2E86FF');
+        setDarkState(false);
+        setProgressStyleState('ring');
+        setProfileLoaded(event === 'INITIAL_SESSION');
       }
     });
 
