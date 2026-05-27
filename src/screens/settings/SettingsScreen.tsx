@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { makeTheme, ACCENT_OPTIONS } from '../../theme';
 import { goalDisplay, goalUnit } from '../../utils/formatters';
 import type { SettingsStackParamList } from '../../navigation/AppNavigator';
@@ -54,6 +55,7 @@ export default function SettingsScreen() {
   const T = makeTheme(state.accent, state.dark);
   const insets = useSafeAreaInsets();
   const settingsNav = useNavigation<SettingsNav>();
+  const { signOut } = useAuth();
 
   return (
     <View style={[styles.container, { backgroundColor: T.bg, paddingTop: insets.top + 4 }]}>
@@ -143,6 +145,15 @@ export default function SettingsScreen() {
           <Row T={T} label="Privacy policy" onPress={() => {}} isLast />
         </Section>
 
+        <View style={styles.signOutPad}>
+          <TouchableOpacity
+            onPress={signOut}
+            style={[styles.signOutBtn, { backgroundColor: T.surface }]}
+          >
+            <Text style={[styles.signOutLabel, { color: '#E25C5C' }]}>Sign out</Text>
+          </TouchableOpacity>
+        </View>
+
         <Text style={[styles.version, { color: T.fgSoft }]}>Drink Water · v1.0.0 (free)</Text>
       </ScrollView>
     </View>
@@ -191,4 +202,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2, shadowRadius: 4, elevation: 3,
   },
   version: { textAlign: 'center', fontSize: 12, paddingBottom: 24 },
+  signOutPad: { paddingHorizontal: 16, marginBottom: 20 },
+  signOutBtn: {
+    height: 52, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  signOutLabel: { fontSize: 15, fontWeight: '600' },
 });
