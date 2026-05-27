@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pod install *)",
+      "Bash(node -e \"const p=require\\('/dev/stdin'\\); console.log\\(JSON.stringify\\({dependencies:p.dependencies,scripts:p.scripts},null,2\\)\\)\")",
+      "Read(//Users/umais.r/.claude/plugins/cache/claude-plugins-official/superpowers/5.1.0/skills/subagent-driven-development/**)",
+      "Read(//Users/umais.r/.claude/plugins/cache/claude-plugins-official/superpowers/5.1.0/skills/requesting-code-review/**)",
+      "Bash(yarn add *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git commit *)"
+    ]
+  }
+}
