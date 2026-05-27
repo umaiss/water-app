@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
-  View, Text, TouchableOpacity, ScrollView, StyleSheet, KeyboardAvoidingView, Platform,
+  View, Text, TouchableOpacity, ScrollView, StyleSheet,
+  KeyboardAvoidingView, Platform, Alert, ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -11,6 +12,7 @@ import { makeTheme } from '../../theme';
 import type { RootStackParamList } from '../../navigation/AppNavigator';
 import { IconDroplet, IconMail, IconKeyhole, IconUser, IconCheck } from '../../components/Icons';
 import TextField from '../../components/TextField';
+import { supabase } from '../../lib/supabase';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Signup'>;
 
@@ -35,8 +37,36 @@ export default function SignupScreen({ navigation }: Props) {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const strength = passwordStrength(password);
+
+  const handleSignup = async () => {
+    if (!name || !email || !password) {
+      Alert.alert('Missing fields', 'Please fill in all fields.');
+      return;
+    }
+    if (!accepted) {
+      Alert.alert('Terms required', 'Please accept the Terms and Privacy Policy.');
+      return;
+    }
+    if (password.length < 6) {
+      Alert.alert('Weak password', 'Password must be at least 6 characters.');
+      return;
+    }
+    setLoading(true);
+    const { data, error } = await supabase.auth.signUp({ email, password });
+    if (error) {
+      setLoading(false);
+      Alert.alert('Sign up failed', error.message);
+      return;
+    }
+    if (data.user) {
+      await supabase.from('profiles').insert({ id: data.user.id });
+    }
+    setLoading(false);
+    // AuthContext picks up the new session → AppNavigator switches to Main automatically
+  };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -117,10 +147,14 @@ export default function SignupScreen({ navigation }: Props) {
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={() => navigation.replace('OnbWelcome')}
-              style={[styles.cta, { backgroundColor: T.accent }]}
+              onPress={handleSignup}
+              disabled={loading}
+              style={[styles.cta, { backgroundColor: T.accent, opacity: loading ? 0.7 : 1 }]}
             >
-              <Text style={styles.ctaLabel}>Create account</Text>
+              {loading
+                ? <ActivityIndicator color="#fff" />
+                : <Text style={styles.ctaLabel}>Create account</Text>
+              }
             </TouchableOpacity>
 
             <View style={styles.dividerRow}>
