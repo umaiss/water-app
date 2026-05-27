@@ -88,17 +88,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const loadTodayEntries = useCallback(async (uid: string) => {
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(now.getDate()).padStart(2, '0');
-    const localMidnight = `${yyyy}-${mm}-${dd}T00:00:00`;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
 
     const { data } = await supabase
       .from('water_entries')
       .select('id, ml, logged_at')
       .eq('user_id', uid)
-      .gte('logged_at', localMidnight)
+      .gte('logged_at', today.toISOString())
       .order('logged_at', { ascending: false });
 
     if (data) {
