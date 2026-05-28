@@ -1,5 +1,6 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useRef, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import BootSplash from 'react-native-bootsplash';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -105,13 +106,19 @@ function MainTabNavigator() {
 
 export default function AppNavigator() {
   const { session, loading } = useAuth();
+  const { state } = useApp();
+  const splashHidden = useRef(false);
 
-  if (loading) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FAFBFC' }}>
-        <ActivityIndicator size="large" color="#2E86FF" />
-      </View>
-    );
+  useEffect(() => {
+    const ready = !loading && (session == null || state.profileLoaded);
+    if (ready && !splashHidden.current) {
+      splashHidden.current = true;
+      BootSplash.hide({ fade: true });
+    }
+  }, [loading, session, state.profileLoaded]);
+
+  if (loading || (session != null && !state.profileLoaded)) {
+    return null;
   }
 
   return (
@@ -119,10 +126,13 @@ export default function AppNavigator() {
       <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade_from_bottom' }}>
         {session == null ? (
           <>
-            <Stack.Screen name="Login" component={LoginScreen} />
-            <Stack.Screen name="Signup" component={SignupScreen} />
-            <Stack.Screen name="OnbWelcome" component={WelcomeScreen} options={{ animation: 'slide_from_right' }} />
-            <Stack.Screen name="OnbWeight" component={WeightScreen} options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="OnbWelcome" component={WelcomeScreen} options={{ animation: 'none' }} />
+            <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="Signup" component={SignupScreen} options={{ animation: 'slide_from_right' }} />
+          </>
+        ) : !state.onboarded ? (
+          <>
+            <Stack.Screen name="OnbWeight" component={WeightScreen} options={{ animation: 'none' }} />
             <Stack.Screen name="OnbReminders" component={RemindersScreen} options={{ animation: 'slide_from_right' }} />
           </>
         ) : (
