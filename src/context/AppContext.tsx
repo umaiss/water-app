@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { nowLabel } from '../utils/formatters';
 import type { Units } from '../utils/formatters';
 import { supabase } from '../lib/supabase';
@@ -25,6 +26,7 @@ interface AppState {
   accent: string;
   progressStyle: 'ring' | 'bottle';
   profileLoaded: boolean;
+  onboarded: boolean;
 }
 
 interface AppActions {
@@ -42,6 +44,7 @@ interface AppActions {
   setProgressStyle: (v: 'ring' | 'bottle') => void;
   openCustomSheet: () => void;
   closeCustomSheet: () => void;
+  setOnboarded: (v: boolean) => void;
 }
 
 const AppContext = createContext<{ state: AppState; actions: AppActions } | null>(null);
@@ -62,6 +65,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [accent, setAccentState] = useState('#2E86FF');
   const [progressStyle, setProgressStyleState] = useState<'ring' | 'bottle'>('ring');
   const [profileLoaded, setProfileLoaded] = useState(false);
+  const [onboarded, setOnboardedState] = useState(false);
 
   const userIdRef = useRef<string | null>(null);
 
@@ -71,7 +75,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const loadProfile = useCallback(async (uid: string) => {
-    const { data } = await supabase.from('profiles').select('*').eq('id', uid).single();
+    const [{ data }, onboardedVal] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', uid).single(),
+      AsyncStorage.getItem(`onboarded_${uid}`),
+    ]);
     if (data) {
       setGoalMlState(data.goal_ml);
       setWeightKgState(data.weight_kg);
@@ -84,6 +91,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setDarkState(data.dark_mode);
       setProgressStyleState(data.progress_style as 'ring' | 'bottle');
     }
+    setOnboardedState(onboardedVal === 'true');
     setProfileLoaded(true);
   }, []);
 
@@ -129,6 +137,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setAccentState('#2E86FF');
         setDarkState(false);
         setProgressStyleState('ring');
+        setOnboardedState(false);
         setProfileLoaded(event === 'INITIAL_SESSION');
       }
     });
@@ -220,11 +229,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updateProfile({ progress_style: v });
   }, [updateProfile]);
 
+  const setOnboarded = useCallback((v: boolean) => {
+    setOnboardedState(v);
+    if (userIdRef.current) {
+      AsyncStorage.setItem(`onboarded_${userIdRef.current}`, v ? 'true' : 'false').catch(() => {});
+    }
+  }, []);
+
   const state: AppState = {
     userId,
     intakeMl, entries, goalMl, weightKg,
     units, remindersOn, reminderInterval, startHour, endHour,
-    customSheetOpen, dark, accent, progressStyle, profileLoaded,
+    customSheetOpen, dark, accent, progressStyle, profileLoaded, onboarded,
   };
 
   const actions: AppActions = {
@@ -234,6 +250,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUnits, setDark, setAccent, setProgressStyle,
     openCustomSheet: () => setCustomSheetOpen(true),
     closeCustomSheet: () => setCustomSheetOpen(false),
+    setOnboarded,
   };
 
   return (

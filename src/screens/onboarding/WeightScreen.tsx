@@ -45,8 +45,8 @@ export default function WeightScreen({ navigation }: Props) {
     <View style={[styles.container, { backgroundColor: T.bg, paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
-        <OnbProgress step={1} T={T} />
-        <TouchableOpacity onPress={() => navigation.replace('Login')}>
+        <OnbProgress step={0} T={T} />
+        <TouchableOpacity onPress={() => actions.setOnboarded(true)}>
           <Text style={[styles.skip, { color: T.fgSoft }]}>Skip</Text>
         </TouchableOpacity>
       </View>

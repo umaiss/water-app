@@ -15,7 +15,7 @@ function OnbProgress({ step, T }: { step: number; T: ReturnType<typeof makeTheme
   const inactiveBg = T.dark ? 'rgba(255,255,255,0.18)' : 'rgba(11,18,32,0.12)';
   return (
     <View style={styles.progress}>
-      {[0, 1, 2].map(i => (
+      {[0, 1].map(i => (
         <View key={i} style={[styles.dot, { width: i === step ? 24 : 8, backgroundColor: i === step ? T.accent : inactiveBg }]} />
       ))}
     </View>
@@ -43,7 +43,7 @@ function TimeChip({ label, value, onChange, T }: {
   );
 }
 
-export default function RemindersScreen({ navigation }: Props) {
+export default function RemindersScreen(_props: Props) {
   const { state, actions } = useApp();
   const T = makeTheme(state.accent, state.dark);
   const insets = useSafeAreaInsets();
@@ -57,8 +57,8 @@ export default function RemindersScreen({ navigation }: Props) {
     <View style={[styles.container, { backgroundColor: T.bg, paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
-        <OnbProgress step={2} T={T} />
-        <TouchableOpacity onPress={() => navigation.replace('Login')}>
+        <OnbProgress step={1} T={T} />
+        <TouchableOpacity onPress={() => actions.setOnboarded(true)}>
           <Text style={[styles.skip, { color: T.fgSoft }]}>Skip</Text>
         </TouchableOpacity>
       </View>
@@ -116,7 +116,7 @@ export default function RemindersScreen({ navigation }: Props) {
             actions.setReminderInterval(interval);
             actions.setStartHour(startHour);
             actions.setEndHour(endHour);
-            navigation.replace('Login');
+            actions.setOnboarded(true);
           }}
           style={[styles.cta, { backgroundColor: T.accent }]}
         >

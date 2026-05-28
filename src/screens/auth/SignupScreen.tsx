@@ -13,6 +13,7 @@ import type { RootStackParamList } from '../../navigation/AppNavigator';
 import { IconDroplet, IconMail, IconKeyhole, IconUser, IconCheck } from '../../components/Icons';
 import TextField from '../../components/TextField';
 import { supabase } from '../../lib/supabase';
+import { signInWithGoogle } from '../../lib/googleSignin';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Signup'>;
 
@@ -38,6 +39,13 @@ export default function SignupScreen({ navigation }: Props) {
   const [showPw, setShowPw] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  const handleGoogleSignIn = async () => {
+    setGoogleLoading(true);
+    await signInWithGoogle();
+    setGoogleLoading(false);
+  };
 
   const strength = passwordStrength(password);
 
@@ -176,13 +184,20 @@ export default function SignupScreen({ navigation }: Props) {
                 </Svg>
                 <Text style={[styles.socialLabel, { color: T.fg }]}>Apple</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.socialBtn, { backgroundColor: T.surface, borderColor: T.line }]}>
-                <Svg width="18" height="18" viewBox="0 0 24 24">
-                  <Path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4c-.2 1.3-1 2.3-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" />
-                  <Path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.2H3.1v2.6C4.7 19.7 8.1 22 12 22z" fill="#34A853" />
-                  <Path d="M6.4 13.9c-.2-.6-.3-1.3-.3-1.9s.1-1.3.3-1.9V7.5H3.1C2.4 8.9 2 10.4 2 12s.4 3.1 1.1 4.5l3.3-2.6z" fill="#FBBC05" />
-                  <Path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9C16.9 2.9 14.7 2 12 2 8.1 2 4.7 4.3 3.1 7.5l3.3 2.6c.8-2.4 3-4.2 5.6-4.2z" fill="#EA4335" />
-                </Svg>
+              <TouchableOpacity
+                onPress={handleGoogleSignIn}
+                disabled={googleLoading}
+                style={[styles.socialBtn, { backgroundColor: T.surface, borderColor: T.line, opacity: googleLoading ? 0.7 : 1 }]}
+              >
+                {googleLoading
+                  ? <ActivityIndicator size="small" color={T.fgSoft} />
+                  : <Svg width="18" height="18" viewBox="0 0 24 24">
+                      <Path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4c-.2 1.3-1 2.3-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" />
+                      <Path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.2H3.1v2.6C4.7 19.7 8.1 22 12 22z" fill="#34A853" />
+                      <Path d="M6.4 13.9c-.2-.6-.3-1.3-.3-1.9s.1-1.3.3-1.9V7.5H3.1C2.4 8.9 2 10.4 2 12s.4 3.1 1.1 4.5l3.3-2.6z" fill="#FBBC05" />
+                      <Path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9C16.9 2.9 14.7 2 12 2 8.1 2 4.7 4.3 3.1 7.5l3.3 2.6c.8-2.4 3-4.2 5.6-4.2z" fill="#EA4335" />
+                    </Svg>
+                }
                 <Text style={[styles.socialLabel, { color: T.fg }]}>Google</Text>
               </TouchableOpacity>
             </View>

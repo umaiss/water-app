@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import React, { useState, useEffect, useMemo } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Line } from 'react-native-svg';
 
 import { useApp } from '../../context/AppContext';
 import { makeTheme } from '../../theme';
 import { goalDisplay, goalUnit } from '../../utils/formatters';
 import { IconDroplet, IconCheck, IconFlame, IconClock, IconLock } from '../../components/Icons';
+import { supabase } from '../../lib/supabase';
 
 interface DayData { day: string; ml: number; isToday?: boolean; }
 
 const CHART_H = 130;
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function dateKey(d: Date) {
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
 
 function BarChart({ data, goalMl, T }: { data: DayData[]; goalMl: number; T: ReturnType<typeof makeTheme> }) {
   const maxVal = Math.max(goalMl, ...data.map(d => d.ml)) * 1.15;
@@ -18,7 +23,6 @@ function BarChart({ data, goalMl, T }: { data: DayData[]; goalMl: number; T: Ret
   return (
     <View>
       <View style={{ height: CHART_H, flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 4, position: 'relative' }}>
-        {/* Goal line */}
         <View style={{
           position: 'absolute', left: 4, right: 4,
           bottom: (goalMl / maxVal) * CHART_H,
@@ -39,7 +43,6 @@ function BarChart({ data, goalMl, T }: { data: DayData[]; goalMl: number; T: Ret
           );
         })}
       </View>
-      {/* Day labels */}
       <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 4, marginTop: 8 }}>
         {data.map((d, i) => (
           <Text key={i} style={[
@@ -69,21 +72,74 @@ export default function HistoryScreen() {
   const T = makeTheme(state.accent, state.dark);
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'week' | 'month'>('week');
+  const [pastDays, setPastDays] = useState<Record<string, number>>({});
+  const [histLoaded, setHistLoaded] = useState(false);
 
-  const weekData: DayData[] = [
-    { day: 'Mon', ml: 2400 },
-    { day: 'Tue', ml: 1800 },
-    { day: 'Wed', ml: 2700 },
-    { day: 'Thu', ml: 2100 },
-    { day: 'Fri', ml: 2500 },
-    { day: 'Sat', ml: 1500 },
-    { day: 'Sun', ml: state.intakeMl, isToday: true },
-  ];
+  useEffect(() => {
+    if (!state.userId) return;
+
+    const fetchHistory = async () => {
+      const sixDaysAgo = new Date();
+      sixDaysAgo.setDate(sixDaysAgo.getDate() - 6);
+      sixDaysAgo.setHours(0, 0, 0, 0);
+
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+
+      const { data } = await supabase
+        .from('water_entries')
+        .select('ml, logged_at')
+        .eq('user_id', state.userId)
+        .gte('logged_at', sixDaysAgo.toISOString())
+        .lt('logged_at', todayStart.toISOString())
+        .order('logged_at', { ascending: true });
+
+      if (data) {
+        const totals: Record<string, number> = {};
+        data.forEach(e => {
+          const d = new Date(e.logged_at);
+          const key = dateKey(d);
+          totals[key] = (totals[key] || 0) + e.ml;
+        });
+        setPastDays(totals);
+      }
+      setHistLoaded(true);
+    };
+
+    fetchHistory();
+  }, [state.userId]);
+
+  const weekData = useMemo<DayData[]>(() => {
+    const todayKey = dateKey(new Date());
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (6 - i));
+      const key = dateKey(d);
+      const isToday = key === todayKey;
+      return {
+        day: DAY_NAMES[d.getDay()],
+        ml: isToday ? state.intakeMl : (pastDays[key] || 0),
+        isToday,
+      };
+    });
+  }, [pastDays, state.intakeMl]);
 
   const goalMl = state.goalMl;
   const avg = Math.round(weekData.reduce((s, d) => s + d.ml, 0) / 7);
   const daysHit = weekData.filter(d => d.ml >= goalMl).length;
   const totalWeek = weekData.reduce((s, d) => s + d.ml, 0);
+
+  const streak = useMemo(() => {
+    const todayIdx = weekData.findIndex(d => d.isToday);
+    if (todayIdx === -1) return 0;
+    let s = 0;
+    for (let i = todayIdx - 1; i >= 0; i--) {
+      if (weekData[i].ml >= goalMl) s++;
+      else break;
+    }
+    if (weekData[todayIdx].ml >= goalMl) s++;
+    return s;
+  }, [weekData, goalMl]);
 
   const successBg = T.dark ? 'rgba(31,138,91,0.18)' : '#E6F5EC';
   const warmBg = T.dark ? 'rgba(255,122,43,0.18)' : '#FFEEDF';
@@ -95,7 +151,6 @@ export default function HistoryScreen() {
           <Text style={[styles.title, { color: T.fg }]}>History</Text>
         </View>
 
-        {/* Tab selector */}
         <View style={styles.tabWrapper}>
           <View style={[styles.tabTrack, { backgroundColor: T.surface }]}>
             <TouchableOpacity
@@ -111,7 +166,6 @@ export default function HistoryScreen() {
           </View>
         </View>
 
-        {/* Bar chart card */}
         <View style={styles.chartPad}>
           <View style={[styles.chartCard, { backgroundColor: T.surface }]}>
             <View style={styles.chartHeader}>
@@ -128,11 +182,15 @@ export default function HistoryScreen() {
                 </Text>
               </View>
             </View>
-            <BarChart data={weekData} goalMl={goalMl} T={T} />
+            {histLoaded
+              ? <BarChart data={weekData} goalMl={goalMl} T={T} />
+              : <View style={{ height: CHART_H + 28, alignItems: 'center', justifyContent: 'center' }}>
+                  <ActivityIndicator color={T.accent} />
+                </View>
+            }
           </View>
         </View>
 
-        {/* Stat cards */}
         <View style={styles.statsGrid}>
           <StatCard T={T}
             icon={<IconDroplet size={18} color={T.accent} filled />}
@@ -146,7 +204,7 @@ export default function HistoryScreen() {
           />
           <StatCard T={T}
             icon={<IconFlame size={18} color="#FF7A2B" filled />}
-            label="Current streak" value="3 days"
+            label="Current streak" value={`${streak} day${streak !== 1 ? 's' : ''}`}
             bgColor={warmBg}
           />
           <StatCard T={T}
@@ -156,14 +214,15 @@ export default function HistoryScreen() {
           />
         </View>
 
-        {/* Insight strip */}
         <View style={styles.insightPad}>
           <View style={[styles.insight, { backgroundColor: T.accentSoft }]}>
             <View style={styles.insightIcon}>
               <IconDroplet size={18} color={T.accent} filled />
             </View>
             <Text style={[styles.insightText, { color: T.accent }]}>
-              You hit your goal {daysHit} days this week — keep the streak alive today!
+              {daysHit > 0
+                ? `You hit your goal ${daysHit} day${daysHit !== 1 ? 's' : ''} this week — keep the streak alive today!`
+                : 'Start logging water today to build your streak!'}
             </Text>
           </View>
         </View>

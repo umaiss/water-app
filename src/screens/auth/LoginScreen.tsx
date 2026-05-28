@@ -13,13 +13,21 @@ import type { RootStackParamList } from '../../navigation/AppNavigator';
 import { IconDroplet, IconMail, IconKeyhole } from '../../components/Icons';
 import TextField from '../../components/TextField';
 import { supabase } from '../../lib/supabase';
+import { signInWithGoogle } from '../../lib/googleSignin';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
-function SocialButton({ children, label, T }: { children: React.ReactNode; label: string; T: ReturnType<typeof makeTheme> }) {
+function SocialButton({ children, label, T, onPress, loading }: {
+  children: React.ReactNode; label: string; T: ReturnType<typeof makeTheme>;
+  onPress?: () => void; loading?: boolean;
+}) {
   return (
-    <TouchableOpacity style={[styles.socialBtn, { backgroundColor: T.surface, borderColor: T.line }]}>
-      {children}
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={loading}
+      style={[styles.socialBtn, { backgroundColor: T.surface, borderColor: T.line, opacity: loading ? 0.7 : 1 }]}
+    >
+      {loading ? <ActivityIndicator size="small" color={T.fgSoft} /> : children}
       <Text style={[styles.socialLabel, { color: T.fg }]}>{label}</Text>
     </TouchableOpacity>
   );
@@ -33,6 +41,13 @@ export default function LoginScreen({ navigation }: Props) {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  const handleGoogleSignIn = async () => {
+    setGoogleLoading(true);
+    await signInWithGoogle();
+    setGoogleLoading(false);
+  };
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -105,7 +120,7 @@ export default function LoginScreen({ navigation }: Props) {
                   <Path d="M16.4 13.1c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.6.9-.8 0-1.9-.9-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.6.8 1.2 1.7 2.5 2.9 2.4 1.2 0 1.6-.7 3-.7 1.4 0 1.8.7 3 .7 1.2 0 2-1.2 2.8-2.4.9-1.4 1.2-2.7 1.2-2.7-.1 0-2.3-.9-2.3-3.5.1-2.2 1.8-3.2 1.9-3.3-1-1.5-2.7-1.7-3.3-1.7zm-2.5-4.6c.6-.8 1.1-1.9 1-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-.9 2.9 1-.1 2-.6 2.6-1.3z" />
                 </Svg>
               </SocialButton>
-              <SocialButton label="Google" T={T}>
+              <SocialButton label="Google" T={T} onPress={handleGoogleSignIn} loading={googleLoading}>
                 <Svg width="18" height="18" viewBox="0 0 24 24">
                   <Path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4c-.2 1.3-1 2.3-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" />
                   <Path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.2H3.1v2.6C4.7 19.7 8.1 22 12 22z" fill="#34A853" />

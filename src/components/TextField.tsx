@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, TextInput, Text, StyleSheet } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { View, TextInput, Text, StyleSheet, Pressable } from 'react-native';
 import type { Theme } from '../theme';
 
 interface Props {
@@ -17,17 +17,22 @@ interface Props {
 
 export default function TextField({ T, label, value, onChange, placeholder, secureTextEntry, keyboardType, icon, trailing, autoFocus }: Props) {
   const [focus, setFocus] = useState(false);
+  const inputRef = useRef<TextInput>(null);
 
   return (
     <View style={styles.wrapper}>
       <Text style={[styles.label, { color: T.fgSoft }]}>{label}</Text>
-      <View style={[
-        styles.inputRow,
-        { backgroundColor: T.surface },
-        focus && { borderColor: T.accent, shadowColor: T.accent, shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 0 }, elevation: 0 },
-      ]}>
+      <Pressable
+        onPress={() => inputRef.current?.focus()}
+        style={[
+          styles.inputRow,
+          { backgroundColor: T.surface },
+          focus && { borderColor: T.accent, shadowColor: T.accent, shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 0 }, elevation: 0 },
+        ]}
+      >
         {icon && <View style={styles.icon}>{icon}</View>}
         <TextInput
+          ref={inputRef}
           value={value}
           onChangeText={onChange}
           placeholder={placeholder}
@@ -35,12 +40,13 @@ export default function TextField({ T, label, value, onChange, placeholder, secu
           secureTextEntry={secureTextEntry}
           keyboardType={keyboardType}
           autoFocus={autoFocus}
+          blurOnSubmit={false}
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
           style={[styles.input, { color: T.fg }]}
         />
         {trailing}
-      </View>
+      </Pressable>
     </View>
   );
 }

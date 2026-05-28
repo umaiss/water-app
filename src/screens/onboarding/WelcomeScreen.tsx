@@ -41,8 +41,8 @@ export default function WelcomeScreen({ navigation }: Props) {
       {/* Header */}
       <View style={styles.header}>
         <OnbProgress step={0} T={T} />
-        <TouchableOpacity onPress={() => navigation.replace('Login')}>
-          <Text style={[styles.skip, { color: T.fgSoft }]}>Skip</Text>
+        <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+          <Text style={[styles.skip, { color: T.fgSoft }]}>Sign in</Text>
         </TouchableOpacity>
       </View>
 
@@ -84,7 +84,7 @@ export default function WelcomeScreen({ navigation }: Props) {
       {/* CTA */}
       <View style={[styles.ctaWrapper, { paddingBottom: insets.bottom + 24 }]}>
         <TouchableOpacity
-          onPress={() => navigation.navigate('OnbWeight')}
+          onPress={() => navigation.navigate('Signup')}
           style={[styles.cta, { backgroundColor: T.accent }]}
         >
           <Text style={styles.ctaLabel}>Get started</Text>

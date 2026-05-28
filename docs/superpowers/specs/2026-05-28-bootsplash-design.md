@@ -9,7 +9,7 @@
 
 | Item | Value |
 |------|-------|
-| Logo file | `assets/logo.png` — white water drop, transparent background |
+| Logo file | `src/assets/logo.png` — white water drop, transparent background, 1024×1024 RGBA PNG |
 | Background color | `#2E86FF` |
 | Logo width | 100dp |
 
@@ -70,9 +70,9 @@ The `NavigationContainer` and all screens render normally underneath — the nat
 
 ## Steps Summary
 
-1. User saves white-drop transparent PNG to `assets/logo.png`
+1. Logo already saved at `src/assets/logo.png` (1024×1024 RGBA PNG) ✓
 2. `yarn add react-native-bootsplash`
-3. `yarn react-native generate-bootsplash assets/logo.png --background "#2E86FF" --logo-width 100 --platforms ios,android`
+3. `yarn react-native generate-bootsplash src/assets/logo.png --background "#2E86FF" --logo-width 100 --platforms ios,android`
 4. `cd ios && pod install`
 5. Edit `AppDelegate.mm` — add `RNBootSplash.initWithStoryboard` call
 6. Edit `MainActivity.kt` — add `BootSplash.init(this)` call

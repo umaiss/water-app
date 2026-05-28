@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView, StyleSheet, Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { makeTheme } from '../../theme';
 import { fmtAmt, displayInUnit, unitLabel } from '../../utils/formatters';
 import ProgressRing from '../../components/ProgressRing';
@@ -12,15 +13,75 @@ import ProgressBottle from '../../components/ProgressBottle';
 import QuickAddButton from '../../components/QuickAddButton';
 import CustomAmountSheet from '../../components/CustomAmountSheet';
 import { IconDroplet, IconFlame, IconTrash, IconPlus } from '../../components/Icons';
+import { supabase } from '../../lib/supabase';
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function dateKey(d: Date) {
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
 
 const { width: W } = Dimensions.get('window');
 
 export default function HomeScreen() {
   const { state, actions } = useApp();
+  const { user } = useAuth();
   const T = makeTheme(state.accent, state.dark);
   const insets = useSafeAreaInsets();
   const [animateKey, setAnimateKey] = useState(0);
   const [splashMsg, setSplashMsg] = useState<string | null>(null);
+  const [pastTotals, setPastTotals] = useState<Record<string, number>>({});
+
+  // Fetch past 30 days (excluding today) once per login
+  useEffect(() => {
+    if (!state.userId) return;
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    thirtyDaysAgo.setHours(0, 0, 0, 0);
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    supabase
+      .from('water_entries')
+      .select('ml, logged_at')
+      .eq('user_id', state.userId)
+      .gte('logged_at', thirtyDaysAgo.toISOString())
+      .lt('logged_at', todayStart.toISOString())
+      .then(({ data }) => {
+        if (!data) return;
+        const totals: Record<string, number> = {};
+        data.forEach(e => {
+          const key = dateKey(new Date(e.logged_at));
+          totals[key] = (totals[key] || 0) + e.ml;
+        });
+        setPastTotals(totals);
+      });
+  }, [state.userId]);
+
+  // Streak: consecutive past days meeting goal, +1 if today also meets goal
+  const streak = useMemo(() => {
+    let s = 0;
+    const now = new Date();
+    for (let i = 1; i <= 30; i++) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      if ((pastTotals[dateKey(d)] ?? 0) >= state.goalMl) {
+        s++;
+      } else {
+        break;
+      }
+    }
+    if (state.intakeMl >= state.goalMl) s++;
+    return s;
+  }, [pastTotals, state.intakeMl, state.goalMl]);
+
+  // Dynamic date label: "Today, Mon 2"
+  const now = new Date();
+  const dateLabel = `Today, ${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTH_NAMES[now.getMonth()]}`;
+
+  // Name: first part of email before @
+  const displayName = user?.email?.split('@')[0] ?? 'there';
 
   const pct = state.intakeMl / state.goalMl;
   const Progress = state.progressStyle === 'bottle' ? ProgressBottle : ProgressRing;
@@ -49,12 +110,12 @@ export default function HomeScreen() {
         {/* Greeting strip */}
         <View style={styles.greetingRow}>
           <View>
-            <Text style={[styles.dateLabel, { color: T.fgSoft }]}>Today, Sun 25</Text>
-            <Text style={[styles.greeting, { color: T.fg }]}>Hi, Alex</Text>
+            <Text style={[styles.dateLabel, { color: T.fgSoft }]}>{dateLabel}</Text>
+            <Text style={[styles.greeting, { color: T.fg }]}>Hi, {displayName}</Text>
           </View>
           <View style={[styles.streakBadge, { backgroundColor: T.surface, borderColor: T.line }]}>
             <IconFlame size={18} color="#FF7A2B" filled />
-            <Text style={[styles.streakNum, { color: T.fg }]}>3</Text>
+            <Text style={[styles.streakNum, { color: T.fg }]}>{streak}</Text>
           </View>
         </View>
 
