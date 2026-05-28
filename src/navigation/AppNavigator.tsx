@@ -113,7 +113,7 @@ export default function AppNavigator() {
     const ready = !loading && (session == null || state.profileLoaded);
     if (ready && !splashHidden.current) {
       splashHidden.current = true;
-      BootSplash.hide({ fade: true });
+      BootSplash.hide({ fade: true }).catch(() => {});
     }
   }, [loading, session, state.profileLoaded]);
 
