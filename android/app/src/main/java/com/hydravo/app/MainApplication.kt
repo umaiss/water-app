@@ -1,4 +1,4 @@
-package com.water_app
+package com.hydravo.app
 
 import android.app.Application
 import com.facebook.react.PackageList

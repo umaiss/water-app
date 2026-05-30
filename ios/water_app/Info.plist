@@ -2,6 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<!-- Reversed iOS OAuth Client ID from Google Cloud Console.
+				     Format: com.googleusercontent.apps.YOUR_IOS_CLIENT_ID_PREFIX
+				     Example: if iOS Client ID is "78837134165-abc123.apps.googleusercontent.com"
+				              then the scheme is "com.googleusercontent.apps.78837134165-abc123"  -->
+				<string>com.googleusercontent.apps.REPLACE_WITH_YOUR_IOS_CLIENT_ID_PREFIX</string>
+			</array>
+		</dict>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
